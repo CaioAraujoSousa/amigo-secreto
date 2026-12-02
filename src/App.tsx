@@ -342,6 +342,15 @@ function App() {
   }
 
   function goToHome() {
+    if (
+      drawnParticipants.length > 0 &&
+      !window.confirm(
+        "Se você sair agora, perderá os links do sorteio e precisará sortear de novo. Deseja sair mesmo assim?",
+      )
+    ) {
+      return;
+    }
+
     setScreen("home");
     setMessage("");
   }
