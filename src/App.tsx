@@ -32,6 +32,33 @@ function createRevealUrl(accessToken: string): string {
   return url.toString();
 }
 
+function normalizePhone(phone: string): string {
+  const digits = phone.replace(/\D/g, "");
+
+  // Já vem com o código do país (55 + DDD + número)
+  if (
+    digits.startsWith("55") &&
+    (digits.length === 12 || digits.length === 13)
+  ) {
+    return digits;
+  }
+
+  // DDD + número (10 ou 11 dígitos): acrescenta o 55 do Brasil
+  return `55${digits}`;
+}
+
+function createWhatsAppUrl(
+  participant: DrawnParticipant,
+  eventName: string,
+): string {
+  const message =
+    `Olá, ${participant.name}! 🎁 Você está no amigo secreto "${eventName}". ` +
+    `Descubra quem você tirou neste link (é pessoal, não compartilhe): ` +
+    createRevealUrl(participant.accessToken);
+
+  return `https://wa.me/${normalizePhone(participant.phone)}?text=${encodeURIComponent(message)}`;
+}
+
 function App() {
   function addRestriction() {
     if (!giverId || !receiverId) {
@@ -677,8 +704,11 @@ function App() {
 
             <div className="participants-heading">
               <div>
-                <h2>Data da revelação</h2>
-                <p>Quando vocês pretendem revelar o amigo secreto?</p>
+                <h2>Liberar resultados em</h2>
+                <p>
+                  Os participantes só veem quem tiraram a partir desta data.
+                  Deixe em branco para liberar na hora.
+                </p>
               </div>
             </div>
 
@@ -882,11 +912,11 @@ function App() {
                       </div>
 
                       <a
-                        href={createRevealUrl(participant.accessToken)}
+                        href={createWhatsAppUrl(participant, eventName)}
                         target="_blank"
                         rel="noreferrer"
                       >
-                        Testar revelação
+                        Enviar no WhatsApp
                       </a>
                     </div>
                   ))}
