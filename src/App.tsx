@@ -15,6 +15,13 @@ type Restriction = {
   mutual: boolean;
 };
 
+type DrawnParticipant = {
+  participantId: string;
+  name: string;
+  phone: string;
+  accessToken: string;
+};
+
 function App() {
   function addRestriction() {
     if (!giverId || !receiverId) {
@@ -69,7 +76,9 @@ function App() {
     );
   }
 
-  const [screen, setScreen] = useState<"home" | "create" | "config">("home");
+  const [screen, setScreen] = useState<"home" | "create" | "config" | "manage">(
+    "home",
+  );
 
   const [eventName, setEventName] = useState("");
   const [participantName, setParticipantName] = useState("");
@@ -79,8 +88,12 @@ function App() {
   const [message, setMessage] = useState("");
 
   const [isSaving, setIsSaving] = useState(false);
-  const [, setEventId] = useState<string | null>(null);
-  const [, setOrganizerToken] = useState<string | null>(null);
+  const [eventId, setEventId] = useState<string | null>(null);
+  const [organizerToken, setOrganizerToken] = useState<string | null>(null);
+  const [drawnParticipants, setDrawnParticipants] = useState<
+    DrawnParticipant[]
+  >([]);
+  const [isDrawing, setIsDrawing] = useState(false);
 
   const [giftMin, setGiftMin] = useState("");
   const [giftMax, setGiftMax] = useState("");
@@ -90,10 +103,6 @@ function App() {
   const [giverId, setGiverId] = useState("");
   const [receiverId, setReceiverId] = useState("");
   const [restrictionMutual, setRestrictionMutual] = useState(false);
-
-  const [drawResult, setDrawResult] = useState<Record<string, string> | null>(
-    null,
-  );
 
   function addParticipant(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -140,11 +149,40 @@ function App() {
     setParticipants((currentParticipants) =>
       currentParticipants.filter((participant) => participant.id !== id),
     );
+
+    setRestrictions((currentRestrictions) =>
+      currentRestrictions.filter(
+        (restriction) =>
+          restriction.giverId !== id && restriction.receiverId !== id,
+      ),
+    );
+
+    setMessage("");
   }
 
   function goToCreate() {
-    setScreen("create");
+    // Limpa os dados do evento anterior
+    setEventName("");
+    setParticipantName("");
+    setParticipantPhone("");
+
+    setParticipants([]);
+    setRestrictions([]);
+
+    setGiftMin("");
+    setGiftMax("");
+    setRevealDate("");
+
+    setGiverId("");
+    setReceiverId("");
+    setRestrictionMutual(false);
+
+    setEventId(null);
+    setOrganizerToken(null);
+    setDrawnParticipants([]);
+
     setMessage("");
+    setScreen("create");
   }
 
   function goToHome() {
@@ -152,24 +190,31 @@ function App() {
     setMessage("");
   }
 
-  async function handleDraw() {
+  async function handleSaveEvent() {
     if (giftMin && giftMax && Number(giftMin) > Number(giftMax)) {
       setMessage("O valor mínimo não pode ser maior que o máximo.");
       return;
     }
 
     setIsSaving(true);
-    setDrawResult(null);
     setMessage("");
 
     try {
+      // Gera identificadores novos para cada evento.
+      const participantIds = new Map(
+        participants.map((participant) => [
+          participant.id,
+          crypto.randomUUID(),
+        ]),
+      );
+
       const { data, error } = await supabase.functions.invoke(
         "amigo-secreto-api",
         {
           body: {
             eventName,
             participants: participants.map(({ id, name, phone }) => ({
-              id,
+              id: participantIds.get(id)!,
               name,
               phone,
             })),
@@ -177,13 +222,17 @@ function App() {
             giftMax: giftMax ? Number(giftMax) : null,
             revealDate: revealDate || null,
             restrictions: restrictions.flatMap(
-              ({ giverId, receiverId, mutual }) =>
-                mutual
+              ({ giverId, receiverId, mutual }) => {
+                const newGiverId = participantIds.get(giverId)!;
+                const newReceiverId = participantIds.get(receiverId)!;
+
+                return mutual
                   ? [
-                      { giverId, receiverId },
-                      { giverId: receiverId, receiverId: giverId },
+                      { giverId: newGiverId, receiverId: newReceiverId },
+                      { giverId: newReceiverId, receiverId: newGiverId },
                     ]
-                  : [{ giverId, receiverId }],
+                  : [{ giverId: newGiverId, receiverId: newReceiverId }];
+              },
             ),
           },
         },
@@ -194,16 +243,100 @@ function App() {
 
       setEventId(data.eventId);
       setOrganizerToken(data.organizerToken);
-      setMessage("Evento salvo com sucesso! Agora podemos preparar o sorteio.");
+      setMessage("Evento salvo com sucesso!");
+      setScreen("manage");
     } catch (error) {
       console.error("Erro ao salvar evento:", error);
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : "Não foi possível salvar o evento.",
-      );
+
+      if (
+        error &&
+        typeof error === "object" &&
+        "context" in error &&
+        error.context instanceof Response
+      ) {
+        const response = error.context.clone();
+        const details = await response.text();
+
+        console.error("Detalhes da resposta:", details);
+
+        try {
+          const parsed = JSON.parse(details);
+          setMessage(parsed.error || details);
+        } catch {
+          setMessage(details || "Erro ao salvar o evento.");
+        }
+      } else {
+        setMessage(
+          error instanceof Error
+            ? error.message
+            : "Não foi possível salvar o evento.",
+        );
+      }
     } finally {
       setIsSaving(false);
+    }
+  }
+
+  async function handleDraw() {
+    if (!eventId || !organizerToken) {
+      setMessage(
+        "Não foi possível identificar o evento. Tente criá-lo novamente.",
+      );
+      return;
+    }
+
+    setIsDrawing(true);
+    setMessage("");
+
+    try {
+      const { data, error } = await supabase.functions.invoke(
+        "amigo-secreto-api",
+        {
+          body: {
+            action: "draw",
+            eventId,
+            organizerToken,
+          },
+        },
+      );
+
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+
+      if (!Array.isArray(data?.participants)) {
+        throw new Error("O servidor não retornou os participantes do sorteio.");
+      }
+
+      setDrawnParticipants(data.participants);
+      setMessage("Sorteio realizado com sucesso!");
+    } catch (error) {
+      console.error("Erro ao realizar sorteio:", error);
+
+      if (
+        error &&
+        typeof error === "object" &&
+        "context" in error &&
+        error.context instanceof Response
+      ) {
+        const details = await error.context.clone().text();
+
+        console.error("Detalhes da resposta:", details);
+
+        try {
+          const parsed = JSON.parse(details);
+          setMessage(parsed.error || details);
+        } catch {
+          setMessage(details || "Não foi possível realizar o sorteio.");
+        }
+      } else {
+        setMessage(
+          error instanceof Error
+            ? error.message
+            : "Não foi possível realizar o sorteio.",
+        );
+      }
+    } finally {
+      setIsDrawing(false);
     }
   }
 
@@ -369,6 +502,10 @@ function App() {
             ← Voltar aos participantes
           </button>
 
+          <button className="back-button" onClick={goToHome}>
+            ← Voltar ao início
+          </button>
+
           <div className="create-heading">
             <span className="eyebrow">ETAPA 2 DE 3</span>
             <h1>Configure seu sorteio 🎲</h1>
@@ -496,13 +633,6 @@ function App() {
 
             {message && <p className="form-message">{message}</p>}
 
-            {drawResult && (
-              <p className="form-message">
-                Sorteio concluído para {Object.keys(drawResult).length}{" "}
-                participantes!
-              </p>
-            )}
-
             <div className="restriction-list">
               {restrictions.map((restriction) => (
                 <div className="restriction-item" key={restriction.id}>
@@ -538,12 +668,101 @@ function App() {
 
               <button
                 className="btn-primary"
-                onClick={handleDraw}
+                onClick={handleSaveEvent}
                 disabled={isSaving}
               >
-                {isSaving ? "Salvando..." : "Revisar sorteio"}
+                {isSaving ? "Salvando..." : "Salvar e continuar"}
               </button>
             </div>
+          </div>
+        </main>
+
+        <footer className="footer">
+          <span>🎁 Amigo Secreto</span>
+          <span>Feito para compartilhar bons momentos.</span>
+        </footer>
+      </div>
+    );
+  }
+
+  if (screen === "manage") {
+    return (
+      <div className="app">
+        <header className="header">
+          <a href="#" className="logo" onClick={goToHome}>
+            <span className="logo-icon">🎁</span>
+            <span>Amigo Secreto</span>
+          </a>
+
+          <span className="header-label">Gerenciamento do evento</span>
+        </header>
+
+        <main className="create-container">
+          <button className="back-button" onClick={goToHome}>
+            ← Voltar ao início
+          </button>
+          <div className="create-heading">
+            <span className="eyebrow">EVENTO CRIADO</span>
+            <h1>{eventName} 🎁</h1>
+            <p>Seu evento foi salvo. Agora você pode realizar o sorteio.</p>
+          </div>
+
+          <div className="create-card">
+            <div className="participants-heading">
+              <div>
+                <h2>Resumo do evento</h2>
+                <p>{participants.length} participantes cadastrados.</p>
+              </div>
+            </div>
+
+            {message && <p className="form-message">{message}</p>}
+
+            {drawnParticipants.length === 0 ? (
+              <>
+                <p>
+                  Quando estiver tudo pronto, clique abaixo para realizar o
+                  sorteio. Essa ação não poderá ser desfeita.
+                </p>
+
+                <div className="create-footer">
+                  <button
+                    className="btn-primary"
+                    onClick={handleDraw}
+                    disabled={isDrawing}
+                  >
+                    {isDrawing
+                      ? "Realizando sorteio..."
+                      : "🎲 Realizar sorteio"}
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <h2>Participantes preparados</h2>
+                <p>
+                  O sorteio foi realizado. Os acessos individuais foram gerados
+                  para {drawnParticipants.length} participantes.
+                </p>
+
+                <div className="participants-list">
+                  {drawnParticipants.map((participant) => (
+                    <div
+                      className="participant-item"
+                      key={participant.participantId}
+                    >
+                      <div className="participant-avatar">
+                        {participant.name.charAt(0).toUpperCase()}
+                      </div>
+
+                      <div className="participant-info">
+                        <strong>{participant.name}</strong>
+                        <span>Sorteio realizado</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
           </div>
         </main>
 
