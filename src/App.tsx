@@ -1,176 +1,201 @@
-import { useState, type FormEvent } from 'react'
-import './App.css'
-import { drawSecretFriend } from './draw'
+import { useState, type FormEvent } from "react";
+import "./App.css";
+import { supabase } from "./lib/supabase";
 
 type Participant = {
-  id: string
-  name: string
-  phone: string
-}
+  id: string;
+  name: string;
+  phone: string;
+};
 
 type Restriction = {
-  id: string
-  giverId: string
-  receiverId: string
-}
+  id: string;
+  giverId: string;
+  receiverId: string;
+};
 
 function App() {
-
-function addRestriction() {
-  if (!giverId || !receiverId) {
-    setMessage('Selecione os dois participantes.')
-    return
-  }
-
-  if (giverId === receiverId) {
-    setMessage('Uma pessoa não pode ser impedida de tirar a si mesma.')
-    return
-  }
-
-  const alreadyExists = restrictions.some(
-    (restriction) =>
-      restriction.giverId === giverId &&
-      restriction.receiverId === receiverId
-  )
-
-  if (alreadyExists) {
-    setMessage('Essa restrição já existe.')
-    return
-  }
-
-  setRestrictions((current) => [
-    ...current,
-    {
-      id: crypto.randomUUID(),
-      giverId,
-      receiverId
+  function addRestriction() {
+    if (!giverId || !receiverId) {
+      setMessage("Selecione os dois participantes.");
+      return;
     }
-  ])
 
-  setGiverId('')
-  setReceiverId('')
-  setMessage('')
-}
+    if (giverId === receiverId) {
+      setMessage("Uma pessoa não pode ser impedida de tirar a si mesma.");
+      return;
+    }
 
-function removeRestriction(id: string) {
-  setRestrictions((current) =>
-    current.filter((restriction) => restriction.id !== id)
-  )
-}
+    const alreadyExists = restrictions.some(
+      (restriction) =>
+        restriction.giverId === giverId &&
+        restriction.receiverId === receiverId,
+    );
 
-function getParticipantName(id: string) {
-  return participants.find((participant) => participant.id === id)?.name ?? ''
-}
+    if (alreadyExists) {
+      setMessage("Essa restrição já existe.");
+      return;
+    }
 
-  const [screen, setScreen] = useState<'home' | 'create' | 'config'>('home')
+    setRestrictions((current) => [
+      ...current,
+      {
+        id: crypto.randomUUID(),
+        giverId,
+        receiverId,
+      },
+    ]);
 
-  const [eventName, setEventName] = useState('')
-  const [participantName, setParticipantName] = useState('')
-  const [participantPhone, setParticipantPhone] = useState('')
+    setGiverId("");
+    setReceiverId("");
+    setMessage("");
+  }
 
-  const [participants, setParticipants] = useState<Participant[]>([])
-  const [message, setMessage] = useState('')
+  function removeRestriction(id: string) {
+    setRestrictions((current) =>
+      current.filter((restriction) => restriction.id !== id),
+    );
+  }
 
+  function getParticipantName(id: string) {
+    return (
+      participants.find((participant) => participant.id === id)?.name ?? ""
+    );
+  }
 
-const [giftMin, setGiftMin] = useState('')
-const [giftMax, setGiftMax] = useState('')
-const [revealDate, setRevealDate] = useState('')
-const [restrictions, setRestrictions] = useState<Restriction[]>([])
+  const [screen, setScreen] = useState<"home" | "create" | "config">("home");
 
-const [giverId, setGiverId] = useState('')
-const [receiverId, setReceiverId] = useState('')
+  const [eventName, setEventName] = useState("");
+  const [participantName, setParticipantName] = useState("");
+  const [participantPhone, setParticipantPhone] = useState("");
 
-const [drawResult, setDrawResult] = useState<Record<string, string> | null>(null)
+  const [participants, setParticipants] = useState<Participant[]>([]);
+  const [message, setMessage] = useState("");
+
+  const [isSaving, setIsSaving] = useState(false);
+  const [, setEventId] = useState<string | null>(null);
+  const [, setOrganizerToken] = useState<string | null>(null);
+
+  const [giftMin, setGiftMin] = useState("");
+  const [giftMax, setGiftMax] = useState("");
+  const [revealDate, setRevealDate] = useState("");
+  const [restrictions, setRestrictions] = useState<Restriction[]>([]);
+
+  const [giverId, setGiverId] = useState("");
+  const [receiverId, setReceiverId] = useState("");
+
+  const [drawResult, setDrawResult] = useState<Record<string, string> | null>(
+    null,
+  );
 
   function addParticipant(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+    event.preventDefault();
 
-    const name = participantName.trim()
-    const phone = participantPhone.replace(/\D/g, '')
+    const name = participantName.trim();
+    const phone = participantPhone.replace(/\D/g, "");
 
     if (!name || !phone) {
-      setMessage('Preencha o nome e o telefone.')
-      return
+      setMessage("Preencha o nome e o telefone.");
+      return;
     }
 
     if (phone.length < 10 || phone.length > 13) {
-      setMessage('Informe um número de telefone válido com DDD.')
-      return
+      setMessage("Informe um número de telefone válido com DDD.");
+      return;
     }
 
     const phoneAlreadyExists = participants.some(
-      (participant) => participant.phone === phone
-    )
+      (participant) => participant.phone === phone,
+    );
 
     if (phoneAlreadyExists) {
-      setMessage('Esse número já foi cadastrado.')
-      return
+      setMessage("Esse número já foi cadastrado.");
+      return;
     }
 
     const newParticipant: Participant = {
       id: crypto.randomUUID(),
       name,
-      phone
-    }
+      phone,
+    };
 
     setParticipants((currentParticipants) => [
       ...currentParticipants,
-      newParticipant
-    ])
+      newParticipant,
+    ]);
 
-    setParticipantName('')
-    setParticipantPhone('')
-    setMessage('')
+    setParticipantName("");
+    setParticipantPhone("");
+    setMessage("");
   }
 
   function removeParticipant(id: string) {
     setParticipants((currentParticipants) =>
-      currentParticipants.filter((participant) => participant.id !== id)
-    )
+      currentParticipants.filter((participant) => participant.id !== id),
+    );
   }
 
   function goToCreate() {
-    setScreen('create')
-    setMessage('')
+    setScreen("create");
+    setMessage("");
   }
 
   function goToHome() {
-    setScreen('home')
-    setMessage('')
+    setScreen("home");
+    setMessage("");
   }
 
-  function handleDraw() {
-  const min = Number(giftMin)
-  const max = Number(giftMax)
+  async function handleDraw() {
+    if (giftMin && giftMax && Number(giftMin) > Number(giftMax)) {
+      setMessage("O valor mínimo não pode ser maior que o máximo.");
+      return;
+    }
 
-  if (giftMin !== '' && min < 0) {
-    setMessage('O valor mínimo não pode ser negativo.')
-    return
+    setIsSaving(true);
+    setDrawResult(null);
+    setMessage("");
+
+    try {
+      const { data, error } = await supabase.functions.invoke(
+        "amigo-secreto-api",
+        {
+          body: {
+            eventName,
+            participants: participants.map(({ id, name, phone }) => ({
+              id,
+              name,
+              phone,
+            })),
+            giftMin: giftMin ? Number(giftMin) : null,
+            giftMax: giftMax ? Number(giftMax) : null,
+            revealDate: revealDate || null,
+            restrictions: restrictions.map(({ giverId, receiverId }) => ({
+              giverId,
+              receiverId,
+            })),
+          },
+        },
+      );
+
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+
+      setEventId(data.eventId);
+      setOrganizerToken(data.organizerToken);
+      setMessage("Evento salvo com sucesso! Agora podemos preparar o sorteio.");
+    } catch (error) {
+      console.error("Erro ao salvar evento:", error);
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : "Não foi possível salvar o evento.",
+      );
+    } finally {
+      setIsSaving(false);
+    }
   }
 
-  if (giftMax !== '' && max < 0) {
-    setMessage('O valor máximo não pode ser negativo.')
-    return
-  }
-
-  if (giftMin !== '' && giftMax !== '' && min > max) {
-    setMessage('O valor mínimo não pode superar o máximo.')
-    return
-  }
-
-  const result = drawSecretFriend(participants, restrictions)
-
-  if (!result) {
-    setDrawResult(null)
-    setMessage('Não foi possível realizar o sorteio com essas restrições. Revise as regras e tente novamente.')
-    return
-  }
-
-  setDrawResult(result)
-  setMessage('')
-}
-
-  if (screen === 'create') {
+  if (screen === "create") {
     return (
       <div className="app">
         <header className="header">
@@ -191,8 +216,8 @@ const [drawResult, setDrawResult] = useState<Record<string, string> | null>(null
             <span className="eyebrow">VAMOS COMEÇAR</span>
             <h1>Crie seu amigo secreto 🎁</h1>
             <p>
-              Dê um nome ao seu evento e adicione as pessoas
-              que participarão do sorteio.
+              Dê um nome ao seu evento e adicione as pessoas que participarão do
+              sorteio.
             </p>
           </div>
 
@@ -217,9 +242,8 @@ const [drawResult, setDrawResult] = useState<Record<string, string> | null>(null
               </div>
 
               <span className="participant-count">
-                {participants.length} {participants.length === 1
-                  ? 'pessoa'
-                  : 'pessoas'}
+                {participants.length}{" "}
+                {participants.length === 1 ? "pessoa" : "pessoas"}
               </span>
             </div>
 
@@ -254,9 +278,7 @@ const [drawResult, setDrawResult] = useState<Record<string, string> | null>(null
               </button>
             </form>
 
-            {message && (
-              <p className="form-message">{message}</p>
-            )}
+            {message && <p className="form-message">{message}</p>}
 
             <div className="participants-list">
               {participants.length === 0 ? (
@@ -293,17 +315,17 @@ const [drawResult, setDrawResult] = useState<Record<string, string> | null>(null
             <div className="create-footer">
               <span>
                 {participants.length < 2
-                  ? 'Adicione pelo menos 2 participantes para continuar.'
-                  : 'Tudo certo! Você já pode avançar para a próxima etapa.'}
+                  ? "Adicione pelo menos 2 participantes para continuar."
+                  : "Tudo certo! Você já pode avançar para a próxima etapa."}
               </span>
 
               <button
                 className="continue-button"
                 disabled={!eventName.trim() || participants.length < 2}
                 onClick={() => {
-  setMessage('')
-  setScreen('config')
-}}
+                  setMessage("");
+                  setScreen("config");
+                }}
               >
                 Continuar →
               </button>
@@ -316,206 +338,195 @@ const [drawResult, setDrawResult] = useState<Record<string, string> | null>(null
           <span>Feito para compartilhar bons momentos.</span>
         </footer>
       </div>
-    )
+    );
   }
 
+  if (screen === "config") {
+    return (
+      <div className="app">
+        <header className="header">
+          <a href="#" className="logo" onClick={goToHome}>
+            <span className="logo-icon">🎁</span>
+            <span>Amigo Secreto</span>
+          </a>
+          <span className="header-label">Simples, divertido e gratuito</span>
+        </header>
 
-if (screen === 'config') {
-  return (
-    <div className="app">
-      <header className="header">
-        <a href="#" className="logo" onClick={goToHome}>
-          <span className="logo-icon">🎁</span>
-          <span>Amigo Secreto</span>
-        </a>
-        <span className="header-label">Simples, divertido e gratuito</span>
-      </header>
+        <main className="create-container">
+          <button className="back-button" onClick={() => setScreen("create")}>
+            ← Voltar aos participantes
+          </button>
 
-      <main className="create-container">
-        <button
-          className="back-button"
-          onClick={() => setScreen('create')}
-        >
-          ← Voltar aos participantes
-        </button>
-
-        <div className="create-heading">
-          <span className="eyebrow">ETAPA 2 DE 3</span>
-          <h1>Configure seu sorteio 🎲</h1>
-          <p>
-            Defina as condições e as regras do seu amigo secreto.
-          </p>
-        </div>
-
-        <div className="create-card">
-          <div className="form-section">
-            <label>Nome do evento</label>
-            <input value={eventName} disabled />
+          <div className="create-heading">
+            <span className="eyebrow">ETAPA 2 DE 3</span>
+            <h1>Configure seu sorteio 🎲</h1>
+            <p>Defina as condições e as regras do seu amigo secreto.</p>
           </div>
 
-          <div className="participants-heading">
-            <div>
-              <h2>Valor do presente</h2>
-              <p>Defina uma faixa de preço, se desejar.</p>
-            </div>
-          </div>
-
-          <div className="participant-form">
+          <div className="create-card">
             <div className="form-section">
-              <label htmlFor="giftMin">Valor mínimo (R$)</label>
+              <label>Nome do evento</label>
+              <input value={eventName} disabled />
+            </div>
+
+            <div className="participants-heading">
+              <div>
+                <h2>Valor do presente</h2>
+                <p>Defina uma faixa de preço, se desejar.</p>
+              </div>
+            </div>
+
+            <div className="participant-form">
+              <div className="form-section">
+                <label htmlFor="giftMin">Valor mínimo (R$)</label>
+                <input
+                  id="giftMin"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  placeholder="Ex.: 50"
+                  value={giftMin}
+                  onChange={(e) => setGiftMin(e.target.value)}
+                />
+              </div>
+
+              <div className="form-section">
+                <label htmlFor="giftMax">Valor máximo (R$)</label>
+                <input
+                  id="giftMax"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  placeholder="Ex.: 100"
+                  value={giftMax}
+                  onChange={(e) => setGiftMax(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="participants-heading">
+              <div>
+                <h2>Data da revelação</h2>
+                <p>Quando vocês pretendem revelar o amigo secreto?</p>
+              </div>
+            </div>
+
+            <div className="form-section">
+              <label htmlFor="revealDate">Data (opcional)</label>
               <input
-                id="giftMin"
-                type="number"
-                min="0"
-                step="0.01"
-                placeholder="Ex.: 50"
-                value={giftMin}
-                onChange={(e) => setGiftMin(e.target.value)}
+                id="revealDate"
+                type="date"
+                value={revealDate}
+                onChange={(e) => setRevealDate(e.target.value)}
+                min={new Date().toLocaleDateString("en-CA")}
               />
             </div>
 
-            <div className="form-section">
-              <label htmlFor="giftMax">Valor máximo (R$)</label>
-              <input
-                id="giftMax"
-                type="number"
-                min="0"
-                step="0.01"
-                placeholder="Ex.: 100"
-                value={giftMax}
-                onChange={(e) => setGiftMax(e.target.value)}
-              />
-            </div>
-          </div>
-
-          <div className="participants-heading">
-            <div>
-              <h2>Data da revelação</h2>
-              <p>Quando vocês pretendem revelar o amigo secreto?</p>
-            </div>
-          </div>
-
-          <div className="form-section">
-            <label htmlFor="revealDate">Data (opcional)</label>
-            <input
-              id="revealDate"
-              type="date"
-              value={revealDate}
-              onChange={(e) => setRevealDate(e.target.value)}
-              min={new Date().toLocaleDateString('en-CA')}
-            />
-          </div>
-
-          <div className="participants-heading">
-            <div>
-              <h2>Restrições do sorteio</h2>
-              <p>
-                Escolha quem não pode tirar determinada pessoa.
-              </p>
-            </div>
-          </div>
-
-          <div className="restriction-form">
-            <div className="form-section">
-              <label htmlFor="giver">Quem não pode tirar?</label>
-              <select
-                id="giver"
-                value={giverId}
-                onChange={(e) => setGiverId(e.target.value)}
-              >
-                <option value="">Selecione uma pessoa</option>
-                {participants.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
+            <div className="participants-heading">
+              <div>
+                <h2>Restrições do sorteio</h2>
+                <p>Escolha quem não pode tirar determinada pessoa.</p>
+              </div>
             </div>
 
-            <div className="form-section">
-              <label htmlFor="receiver">Quem ela não pode tirar?</label>
-              <select
-                id="receiver"
-                value={receiverId}
-                onChange={(e) => setReceiverId(e.target.value)}
-              >
-                <option value="">Selecione uma pessoa</option>
-                {participants
-                  .filter((p) => p.id !== giverId)
-                  .map((p) => (
+            <div className="restriction-form">
+              <div className="form-section">
+                <label htmlFor="giver">Quem não pode tirar?</label>
+                <select
+                  id="giver"
+                  value={giverId}
+                  onChange={(e) => setGiverId(e.target.value)}
+                >
+                  <option value="">Selecione uma pessoa</option>
+                  {participants.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name}
                     </option>
                   ))}
-              </select>
+                </select>
+              </div>
+
+              <div className="form-section">
+                <label htmlFor="receiver">Quem ela não pode tirar?</label>
+                <select
+                  id="receiver"
+                  value={receiverId}
+                  onChange={(e) => setReceiverId(e.target.value)}
+                >
+                  <option value="">Selecione uma pessoa</option>
+                  {participants
+                    .filter((p) => p.id !== giverId)
+                    .map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                </select>
+              </div>
+
+              <button
+                type="button"
+                className="add-button"
+                onClick={addRestriction}
+              >
+                + Adicionar restrição
+              </button>
             </div>
 
-            <button
-              type="button"
-              className="add-button"
-              onClick={addRestriction}
-            >
-              + Adicionar restrição
-            </button>
-          </div>
+            {message && <p className="form-message">{message}</p>}
 
-          {message && <p className="form-message">{message}</p>}
-
-          {drawResult && (
-  <p className="form-message">
-    Sorteio concluído para {Object.keys(drawResult).length} participantes!
-  </p>
-)}
-
-          <div className="restriction-list">
-            {restrictions.map((restriction) => (
-              <div className="restriction-item" key={restriction.id}>
-                <span>
-                  <strong>{getParticipantName(restriction.giverId)}</strong>
-                  {' não pode tirar '}
-                  <strong>{getParticipantName(restriction.receiverId)}</strong>
-                </span>
-
-                <button
-                  className="remove-button"
-                  onClick={() => removeRestriction(restriction.id)}
-                  aria-label="Remover restrição"
-                >
-                  ✕
-                </button>
-              </div>
-            ))}
-
-            {restrictions.length === 0 && (
-              <p className="restriction-empty">
-                Nenhuma restrição adicionada. O sorteio será livre.
+            {drawResult && (
+              <p className="form-message">
+                Sorteio concluído para {Object.keys(drawResult).length}{" "}
+                participantes!
               </p>
             )}
+
+            <div className="restriction-list">
+              {restrictions.map((restriction) => (
+                <div className="restriction-item" key={restriction.id}>
+                  <span>
+                    <strong>{getParticipantName(restriction.giverId)}</strong>
+                    {" não pode tirar "}
+                    <strong>
+                      {getParticipantName(restriction.receiverId)}
+                    </strong>
+                  </span>
+
+                  <button
+                    className="remove-button"
+                    onClick={() => removeRestriction(restriction.id)}
+                    aria-label="Remover restrição"
+                  >
+                    ✕
+                  </button>
+                </div>
+              ))}
+
+              {restrictions.length === 0 && (
+                <p className="restriction-empty">
+                  Nenhuma restrição adicionada. O sorteio será livre.
+                </p>
+              )}
+            </div>
+
+            <div className="create-footer">
+              <span>{participants.length} participantes cadastrados</span>
+
+              <button onClick={handleDraw} disabled={isSaving}>
+                {isSaving ? "Salvando..." : "Revisar sorteio"}
+              </button>
+            </div>
           </div>
+        </main>
 
-          <div className="create-footer">
-            <span>
-              {participants.length} participantes cadastrados
-            </span>
-
-            <button
-  className="continue-button"
-  onClick={handleDraw}
->
-  Revisar sorteio →
-</button>
-          </div>
-        </div>
-      </main>
-
-      <footer className="footer">
-        <span>🎁 Amigo Secreto</span>
-        <span>Feito para compartilhar bons momentos.</span>
-      </footer>
-    </div>
-  )
-}
-
+        <footer className="footer">
+          <span>🎁 Amigo Secreto</span>
+          <span>Feito para compartilhar bons momentos.</span>
+        </footer>
+      </div>
+    );
+  }
 
   return (
     <div className="app">
@@ -540,9 +551,8 @@ if (screen === 'config') {
             </h1>
 
             <p>
-              Organize seu amigo secreto em poucos minutos.
-              Faça o sorteio online e compartilhe os resultados
-              individualmente pelo WhatsApp.
+              Organize seu amigo secreto em poucos minutos. Faça o sorteio
+              online e compartilhe os resultados individualmente pelo WhatsApp.
             </p>
 
             <button className="primary-button" onClick={goToCreate}>
@@ -562,13 +572,9 @@ if (screen === 'config') {
               <span>🎁</span>
             </div>
 
-            <div className="floating-card card-one">
-              🎄 É hora de sortear!
-            </div>
+            <div className="floating-card card-one">🎄 É hora de sortear!</div>
 
-            <div className="floating-card card-two">
-              💌 Resultado enviado!
-            </div>
+            <div className="floating-card card-two">💌 Resultado enviado!</div>
           </div>
         </section>
 
@@ -584,8 +590,8 @@ if (screen === 'config') {
               <span className="feature-icon">👥</span>
               <h3>1. Adicione participantes</h3>
               <p>
-                Cadastre os nomes e telefones de quem vai
-                participar do amigo secreto.
+                Cadastre os nomes e telefones de quem vai participar do amigo
+                secreto.
               </p>
             </article>
 
@@ -593,8 +599,8 @@ if (screen === 'config') {
               <span className="feature-icon">🎲</span>
               <h3>2. Faça o sorteio</h3>
               <p>
-                Nosso sistema realiza o sorteio de maneira
-                aleatória e mantém os resultados secretos.
+                Nosso sistema realiza o sorteio de maneira aleatória e mantém os
+                resultados secretos.
               </p>
             </article>
 
@@ -602,8 +608,8 @@ if (screen === 'config') {
               <span className="feature-icon">💬</span>
               <h3>3. Compartilhe</h3>
               <p>
-                Cada participante recebe seu resultado
-                individualmente pelo WhatsApp.
+                Cada participante recebe seu resultado individualmente pelo
+                WhatsApp.
               </p>
             </article>
           </div>
@@ -615,7 +621,7 @@ if (screen === 'config') {
         <span>Feito para compartilhar bons momentos.</span>
       </footer>
     </div>
-  )
+  );
 }
 
-export default App
+export default App;
