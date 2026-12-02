@@ -52,7 +52,7 @@ function createWhatsAppUrl(
   eventName: string,
 ): string {
   const message =
-    `Olá, ${participant.name}! 🎁 Você está no amigo secreto "${eventName}". ` +
+    `Olá, ${participant.name}! Você está no amigo secreto "${eventName}". ` +
     `Descubra quem você tirou neste link (é pessoal, não compartilhe): ` +
     createRevealUrl(participant.accessToken);
 
