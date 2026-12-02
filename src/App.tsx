@@ -1,121 +1,620 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
+import { useState, type FormEvent } from 'react'
 import './App.css'
+import { drawSecretFriend } from './draw'
+
+type Participant = {
+  id: string
+  name: string
+  phone: string
+}
+
+type Restriction = {
+  id: string
+  giverId: string
+  receiverId: string
+}
 
 function App() {
-  const [count, setCount] = useState(0)
 
+function addRestriction() {
+  if (!giverId || !receiverId) {
+    setMessage('Selecione os dois participantes.')
+    return
+  }
+
+  if (giverId === receiverId) {
+    setMessage('Uma pessoa não pode ser impedida de tirar a si mesma.')
+    return
+  }
+
+  const alreadyExists = restrictions.some(
+    (restriction) =>
+      restriction.giverId === giverId &&
+      restriction.receiverId === receiverId
+  )
+
+  if (alreadyExists) {
+    setMessage('Essa restrição já existe.')
+    return
+  }
+
+  setRestrictions((current) => [
+    ...current,
+    {
+      id: crypto.randomUUID(),
+      giverId,
+      receiverId
+    }
+  ])
+
+  setGiverId('')
+  setReceiverId('')
+  setMessage('')
+}
+
+function removeRestriction(id: string) {
+  setRestrictions((current) =>
+    current.filter((restriction) => restriction.id !== id)
+  )
+}
+
+function getParticipantName(id: string) {
+  return participants.find((participant) => participant.id === id)?.name ?? ''
+}
+
+  const [screen, setScreen] = useState<'home' | 'create' | 'config'>('home')
+
+  const [eventName, setEventName] = useState('')
+  const [participantName, setParticipantName] = useState('')
+  const [participantPhone, setParticipantPhone] = useState('')
+
+  const [participants, setParticipants] = useState<Participant[]>([])
+  const [message, setMessage] = useState('')
+
+
+const [giftMin, setGiftMin] = useState('')
+const [giftMax, setGiftMax] = useState('')
+const [revealDate, setRevealDate] = useState('')
+const [restrictions, setRestrictions] = useState<Restriction[]>([])
+
+const [giverId, setGiverId] = useState('')
+const [receiverId, setReceiverId] = useState('')
+
+const [drawResult, setDrawResult] = useState<Record<string, string> | null>(null)
+
+  function addParticipant(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+
+    const name = participantName.trim()
+    const phone = participantPhone.replace(/\D/g, '')
+
+    if (!name || !phone) {
+      setMessage('Preencha o nome e o telefone.')
+      return
+    }
+
+    if (phone.length < 10 || phone.length > 13) {
+      setMessage('Informe um número de telefone válido com DDD.')
+      return
+    }
+
+    const phoneAlreadyExists = participants.some(
+      (participant) => participant.phone === phone
+    )
+
+    if (phoneAlreadyExists) {
+      setMessage('Esse número já foi cadastrado.')
+      return
+    }
+
+    const newParticipant: Participant = {
+      id: crypto.randomUUID(),
+      name,
+      phone
+    }
+
+    setParticipants((currentParticipants) => [
+      ...currentParticipants,
+      newParticipant
+    ])
+
+    setParticipantName('')
+    setParticipantPhone('')
+    setMessage('')
+  }
+
+  function removeParticipant(id: string) {
+    setParticipants((currentParticipants) =>
+      currentParticipants.filter((participant) => participant.id !== id)
+    )
+  }
+
+  function goToCreate() {
+    setScreen('create')
+    setMessage('')
+  }
+
+  function goToHome() {
+    setScreen('home')
+    setMessage('')
+  }
+
+  function handleDraw() {
+  const min = Number(giftMin)
+  const max = Number(giftMax)
+
+  if (giftMin !== '' && min < 0) {
+    setMessage('O valor mínimo não pode ser negativo.')
+    return
+  }
+
+  if (giftMax !== '' && max < 0) {
+    setMessage('O valor máximo não pode ser negativo.')
+    return
+  }
+
+  if (giftMin !== '' && giftMax !== '' && min > max) {
+    setMessage('O valor mínimo não pode superar o máximo.')
+    return
+  }
+
+  const result = drawSecretFriend(participants, restrictions)
+
+  if (!result) {
+    setDrawResult(null)
+    setMessage('Não foi possível realizar o sorteio com essas restrições. Revise as regras e tente novamente.')
+    return
+  }
+
+  setDrawResult(result)
+  setMessage('')
+}
+
+  if (screen === 'create') {
+    return (
+      <div className="app">
+        <header className="header">
+          <a href="#" className="logo" onClick={goToHome}>
+            <span className="logo-icon">🎁</span>
+            <span>Amigo Secreto</span>
+          </a>
+
+          <span className="header-label">Simples, divertido e gratuito</span>
+        </header>
+
+        <main className="create-container">
+          <button className="back-button" onClick={goToHome}>
+            ← Voltar ao início
+          </button>
+
+          <div className="create-heading">
+            <span className="eyebrow">VAMOS COMEÇAR</span>
+            <h1>Crie seu amigo secreto 🎁</h1>
+            <p>
+              Dê um nome ao seu evento e adicione as pessoas
+              que participarão do sorteio.
+            </p>
+          </div>
+
+          <div className="create-card">
+            <div className="form-section">
+              <label htmlFor="eventName">Nome do evento</label>
+
+              <input
+                id="eventName"
+                type="text"
+                placeholder="Ex.: Amigo Secreto da Família"
+                value={eventName}
+                onChange={(event) => setEventName(event.target.value)}
+                maxLength={60}
+              />
+            </div>
+
+            <div className="participants-heading">
+              <div>
+                <h2>Participantes</h2>
+                <p>Adicione o nome e o WhatsApp de cada pessoa.</p>
+              </div>
+
+              <span className="participant-count">
+                {participants.length} {participants.length === 1
+                  ? 'pessoa'
+                  : 'pessoas'}
+              </span>
+            </div>
+
+            <form onSubmit={addParticipant} className="participant-form">
+              <div className="form-section">
+                <label htmlFor="participantName">Nome do participante</label>
+
+                <input
+                  id="participantName"
+                  type="text"
+                  placeholder="Ex.: João"
+                  value={participantName}
+                  onChange={(event) => setParticipantName(event.target.value)}
+                  maxLength={60}
+                />
+              </div>
+
+              <div className="form-section">
+                <label htmlFor="participantPhone">WhatsApp com DDD</label>
+
+                <input
+                  id="participantPhone"
+                  type="tel"
+                  placeholder="Ex.: 999999999"
+                  value={participantPhone}
+                  onChange={(event) => setParticipantPhone(event.target.value)}
+                />
+              </div>
+
+              <button type="submit" className="add-button">
+                + Adicionar participante
+              </button>
+            </form>
+
+            {message && (
+              <p className="form-message">{message}</p>
+            )}
+
+            <div className="participants-list">
+              {participants.length === 0 ? (
+                <div className="empty-participants">
+                  <span>👥</span>
+                  <p>Nenhum participante adicionado ainda.</p>
+                  <small>Os participantes aparecerão aqui.</small>
+                </div>
+              ) : (
+                participants.map((participant) => (
+                  <div className="participant-item" key={participant.id}>
+                    <div className="participant-avatar">
+                      {participant.name.charAt(0).toUpperCase()}
+                    </div>
+
+                    <div className="participant-info">
+                      <strong>{participant.name}</strong>
+                      <span>{participant.phone}</span>
+                    </div>
+
+                    <button
+                      className="remove-button"
+                      onClick={() => removeParticipant(participant.id)}
+                      aria-label={`Remover ${participant.name}`}
+                      title="Remover participante"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div className="create-footer">
+              <span>
+                {participants.length < 2
+                  ? 'Adicione pelo menos 2 participantes para continuar.'
+                  : 'Tudo certo! Você já pode avançar para a próxima etapa.'}
+              </span>
+
+              <button
+                className="continue-button"
+                disabled={!eventName.trim() || participants.length < 2}
+                onClick={() => {
+  setMessage('')
+  setScreen('config')
+}}
+              >
+                Continuar →
+              </button>
+            </div>
+          </div>
+        </main>
+
+        <footer className="footer">
+          <span>🎁 Amigo Secreto</span>
+          <span>Feito para compartilhar bons momentos.</span>
+        </footer>
+      </div>
+    )
+  }
+
+
+if (screen === 'config') {
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
+    <div className="app">
+      <header className="header">
+        <a href="#" className="logo" onClick={goToHome}>
+          <span className="logo-icon">🎁</span>
+          <span>Amigo Secreto</span>
+        </a>
+        <span className="header-label">Simples, divertido e gratuito</span>
+      </header>
+
+      <main className="create-container">
+        <button
+          className="back-button"
+          onClick={() => setScreen('create')}
+        >
+          ← Voltar aos participantes
+        </button>
+
+        <div className="create-heading">
+          <span className="eyebrow">ETAPA 2 DE 3</span>
+          <h1>Configure seu sorteio 🎲</h1>
           <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
+            Defina as condições e as regras do seu amigo secreto.
           </p>
         </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
 
-      <div className="ticks"></div>
+        <div className="create-card">
+          <div className="form-section">
+            <label>Nome do evento</label>
+            <input value={eventName} disabled />
+          </div>
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
+          <div className="participants-heading">
+            <div>
+              <h2>Valor do presente</h2>
+              <p>Defina uma faixa de preço, se desejar.</p>
+            </div>
+          </div>
+
+          <div className="participant-form">
+            <div className="form-section">
+              <label htmlFor="giftMin">Valor mínimo (R$)</label>
+              <input
+                id="giftMin"
+                type="number"
+                min="0"
+                step="0.01"
+                placeholder="Ex.: 50"
+                value={giftMin}
+                onChange={(e) => setGiftMin(e.target.value)}
+              />
+            </div>
+
+            <div className="form-section">
+              <label htmlFor="giftMax">Valor máximo (R$)</label>
+              <input
+                id="giftMax"
+                type="number"
+                min="0"
+                step="0.01"
+                placeholder="Ex.: 100"
+                value={giftMax}
+                onChange={(e) => setGiftMax(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="participants-heading">
+            <div>
+              <h2>Data da revelação</h2>
+              <p>Quando vocês pretendem revelar o amigo secreto?</p>
+            </div>
+          </div>
+
+          <div className="form-section">
+            <label htmlFor="revealDate">Data (opcional)</label>
+            <input
+              id="revealDate"
+              type="date"
+              value={revealDate}
+              onChange={(e) => setRevealDate(e.target.value)}
+              min={new Date().toLocaleDateString('en-CA')}
+            />
+          </div>
+
+          <div className="participants-heading">
+            <div>
+              <h2>Restrições do sorteio</h2>
+              <p>
+                Escolha quem não pode tirar determinada pessoa.
+              </p>
+            </div>
+          </div>
+
+          <div className="restriction-form">
+            <div className="form-section">
+              <label htmlFor="giver">Quem não pode tirar?</label>
+              <select
+                id="giver"
+                value={giverId}
+                onChange={(e) => setGiverId(e.target.value)}
+              >
+                <option value="">Selecione uma pessoa</option>
+                {participants.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="form-section">
+              <label htmlFor="receiver">Quem ela não pode tirar?</label>
+              <select
+                id="receiver"
+                value={receiverId}
+                onChange={(e) => setReceiverId(e.target.value)}
+              >
+                <option value="">Selecione uma pessoa</option>
+                {participants
+                  .filter((p) => p.id !== giverId)
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+              </select>
+            </div>
+
+            <button
+              type="button"
+              className="add-button"
+              onClick={addRestriction}
+            >
+              + Adicionar restrição
+            </button>
+          </div>
+
+          {message && <p className="form-message">{message}</p>}
+
+          {drawResult && (
+  <p className="form-message">
+    Sorteio concluído para {Object.keys(drawResult).length} participantes!
+  </p>
+)}
+
+          <div className="restriction-list">
+            {restrictions.map((restriction) => (
+              <div className="restriction-item" key={restriction.id}>
+                <span>
+                  <strong>{getParticipantName(restriction.giverId)}</strong>
+                  {' não pode tirar '}
+                  <strong>{getParticipantName(restriction.receiverId)}</strong>
+                </span>
+
+                <button
+                  className="remove-button"
+                  onClick={() => removeRestriction(restriction.id)}
+                  aria-label="Remover restrição"
+                >
+                  ✕
+                </button>
+              </div>
+            ))}
+
+            {restrictions.length === 0 && (
+              <p className="restriction-empty">
+                Nenhuma restrição adicionada. O sorteio será livre.
+              </p>
+            )}
+          </div>
+
+          <div className="create-footer">
+            <span>
+              {participants.length} participantes cadastrados
+            </span>
+
+            <button
+  className="continue-button"
+  onClick={handleDraw}
+>
+  Revisar sorteio →
+</button>
+          </div>
         </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+      </main>
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+      <footer className="footer">
+        <span>🎁 Amigo Secreto</span>
+        <span>Feito para compartilhar bons momentos.</span>
+      </footer>
+    </div>
+  )
+}
+
+
+  return (
+    <div className="app">
+      <header className="header">
+        <a href="#" className="logo">
+          <span className="logo-icon">🎁</span>
+          <span>Amigo Secreto</span>
+        </a>
+
+        <span className="header-label">Simples, divertido e gratuito</span>
+      </header>
+
+      <main>
+        <section className="hero">
+          <div className="hero-content">
+            <span className="eyebrow">✨ A magia está em compartilhar</span>
+
+            <h1>
+              Seu amigo secreto,
+              <br />
+              <span>sem complicação.</span>
+            </h1>
+
+            <p>
+              Organize seu amigo secreto em poucos minutos.
+              Faça o sorteio online e compartilhe os resultados
+              individualmente pelo WhatsApp.
+            </p>
+
+            <button className="primary-button" onClick={goToCreate}>
+              Criar meu sorteio
+              <span>→</span>
+            </button>
+
+            <div className="hero-benefits">
+              <span>✓ 100% gratuito</span>
+              <span>✓ Sem instalar nada</span>
+              <span>✓ Sorteio privado</span>
+            </div>
+          </div>
+
+          <div className="hero-illustration">
+            <div className="gift-circle">
+              <span>🎁</span>
+            </div>
+
+            <div className="floating-card card-one">
+              🎄 É hora de sortear!
+            </div>
+
+            <div className="floating-card card-two">
+              💌 Resultado enviado!
+            </div>
+          </div>
+        </section>
+
+        <section className="features" id="como-funciona">
+          <div className="section-heading">
+            <span className="eyebrow">COMO FUNCIONA</span>
+            <h2>Organizar nunca foi tão fácil.</h2>
+            <p>Três passos para começar a diversão.</p>
+          </div>
+
+          <div className="feature-grid">
+            <article className="feature-card">
+              <span className="feature-icon">👥</span>
+              <h3>1. Adicione participantes</h3>
+              <p>
+                Cadastre os nomes e telefones de quem vai
+                participar do amigo secreto.
+              </p>
+            </article>
+
+            <article className="feature-card">
+              <span className="feature-icon">🎲</span>
+              <h3>2. Faça o sorteio</h3>
+              <p>
+                Nosso sistema realiza o sorteio de maneira
+                aleatória e mantém os resultados secretos.
+              </p>
+            </article>
+
+            <article className="feature-card">
+              <span className="feature-icon">💬</span>
+              <h3>3. Compartilhe</h3>
+              <p>
+                Cada participante recebe seu resultado
+                individualmente pelo WhatsApp.
+              </p>
+            </article>
+          </div>
+        </section>
+      </main>
+
+      <footer className="footer">
+        <span>🎁 Amigo Secreto</span>
+        <span>Feito para compartilhar bons momentos.</span>
+      </footer>
+    </div>
   )
 }
 
