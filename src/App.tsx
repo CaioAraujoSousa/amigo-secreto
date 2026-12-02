@@ -59,6 +59,20 @@ function createWhatsAppUrl(
   return `https://wa.me/${normalizePhone(participant.phone)}?text=${encodeURIComponent(message)}`;
 }
 
+function formatGiftRange(
+  min: number | null,
+  max: number | null,
+): string | null {
+  const money = (value: number) =>
+    value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+  if (min !== null && max !== null)
+    return `Entre ${money(min)} e ${money(max)}`;
+  if (max !== null) return `Até ${money(max)}`;
+  if (min !== null) return `A partir de ${money(min)}`;
+  return null;
+}
+
 function App() {
   function addRestriction() {
     if (!giverId || !receiverId) {
@@ -128,6 +142,8 @@ function App() {
   const [revealEventName, setRevealEventName] = useState("");
   const [receiverName, setReceiverName] = useState("");
   const [revealMessage, setRevealMessage] = useState("");
+  const [revealGiftMin, setRevealGiftMin] = useState<number | null>(null);
+  const [revealGiftMax, setRevealGiftMax] = useState<number | null>(null);
 
   const [eventName, setEventName] = useState("");
   const [participantName, setParticipantName] = useState("");
@@ -143,6 +159,8 @@ function App() {
     DrawnParticipant[]
   >([]);
   const [isDrawing, setIsDrawing] = useState(false);
+
+  const [sentIds, setSentIds] = useState<string[]>([]);
 
   const [giftMin, setGiftMin] = useState("");
   const [giftMax, setGiftMax] = useState("");
@@ -246,6 +264,8 @@ function App() {
 
         setRevealEventName(data.eventName);
         setReceiverName(data.receiverName);
+        setRevealGiftMin(data.giftMin != null ? Number(data.giftMin) : null);
+        setRevealGiftMax(data.giftMax != null ? Number(data.giftMax) : null);
         setRevealStatus("success");
       } catch (error) {
         if (!isActive) return;
@@ -266,6 +286,20 @@ function App() {
       isActive = false;
     };
   }, [revealToken]);
+
+  useEffect(() => {
+    if (drawnParticipants.length === 0) return;
+
+    function handleBeforeUnload(event: BeforeUnloadEvent) {
+      event.preventDefault();
+    }
+
+    window.addEventListener("beforeunload", handleBeforeUnload);
+
+    return () => {
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+    };
+  }, [drawnParticipants]);
 
   function removeParticipant(id: string) {
     setParticipants((currentParticipants) =>
@@ -489,7 +523,14 @@ function App() {
               <p>Você tirou:</p>
 
               <h2 className="reveal-name">{receiverName}</h2>
-
+              {formatGiftRange(revealGiftMin, revealGiftMax) && (
+                <p>
+                  Valor do presente:{" "}
+                  <strong>
+                    {formatGiftRange(revealGiftMin, revealGiftMax)}
+                  </strong>
+                </p>
+              )}
               <p>Agora é manter o segredo! 🤫</p>
             </div>
           )}
@@ -915,8 +956,17 @@ function App() {
                         href={createWhatsAppUrl(participant, eventName)}
                         target="_blank"
                         rel="noreferrer"
+                        onClick={() =>
+                          setSentIds((current) =>
+                            current.includes(participant.participantId)
+                              ? current
+                              : [...current, participant.participantId],
+                          )
+                        }
                       >
-                        Enviar no WhatsApp
+                        {sentIds.includes(participant.participantId)
+                          ? "✓ Enviado"
+                          : "Enviar no WhatsApp"}
                       </a>
                     </div>
                   ))}
