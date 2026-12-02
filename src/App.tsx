@@ -12,6 +12,7 @@ type Restriction = {
   id: string;
   giverId: string;
   receiverId: string;
+  mutual: boolean;
 };
 
 function App() {
@@ -28,12 +29,15 @@ function App() {
 
     const alreadyExists = restrictions.some(
       (restriction) =>
-        restriction.giverId === giverId &&
-        restriction.receiverId === receiverId,
+        (restriction.giverId === giverId &&
+          restriction.receiverId === receiverId) ||
+        (restriction.giverId === receiverId &&
+          restriction.receiverId === giverId &&
+          (restriction.mutual || restrictionMutual)),
     );
 
     if (alreadyExists) {
-      setMessage("Essa restrição já existe.");
+      setMessage("Essa restrição já existe ou já está contemplada.");
       return;
     }
 
@@ -43,11 +47,13 @@ function App() {
         id: crypto.randomUUID(),
         giverId,
         receiverId,
+        mutual: restrictionMutual,
       },
     ]);
 
     setGiverId("");
     setReceiverId("");
+    setRestrictionMutual(false);
     setMessage("");
   }
 
@@ -83,6 +89,7 @@ function App() {
 
   const [giverId, setGiverId] = useState("");
   const [receiverId, setReceiverId] = useState("");
+  const [restrictionMutual, setRestrictionMutual] = useState(false);
 
   const [drawResult, setDrawResult] = useState<Record<string, string> | null>(
     null,
@@ -169,10 +176,15 @@ function App() {
             giftMin: giftMin ? Number(giftMin) : null,
             giftMax: giftMax ? Number(giftMax) : null,
             revealDate: revealDate || null,
-            restrictions: restrictions.map(({ giverId, receiverId }) => ({
-              giverId,
-              receiverId,
-            })),
+            restrictions: restrictions.flatMap(
+              ({ giverId, receiverId, mutual }) =>
+                mutual
+                  ? [
+                      { giverId, receiverId },
+                      { giverId: receiverId, receiverId: giverId },
+                    ]
+                  : [{ giverId, receiverId }],
+            ),
           },
         },
       );
@@ -464,6 +476,15 @@ function App() {
                 </select>
               </div>
 
+              <label className="restriction-mutual-option">
+                <input
+                  type="checkbox"
+                  checked={restrictionMutual}
+                  onChange={(e) => setRestrictionMutual(e.target.checked)}
+                />
+                Impedir que um tire o outro também
+              </label>
+
               <button
                 type="button"
                 className="add-button"
@@ -491,6 +512,8 @@ function App() {
                     <strong>
                       {getParticipantName(restriction.receiverId)}
                     </strong>
+
+                    {restriction.mutual && <>{" (e vice-versa)"}</>}
                   </span>
 
                   <button
@@ -513,7 +536,11 @@ function App() {
             <div className="create-footer">
               <span>{participants.length} participantes cadastrados</span>
 
-              <button onClick={handleDraw} disabled={isSaving}>
+              <button
+                className="btn-primary"
+                onClick={handleDraw}
+                disabled={isSaving}
+              >
                 {isSaving ? "Salvando..." : "Revisar sorteio"}
               </button>
             </div>
