@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import "./App.css";
 import { supabase } from "./lib/supabase";
 
@@ -21,6 +21,16 @@ type DrawnParticipant = {
   phone: string;
   accessToken: string;
 };
+
+function createRevealUrl(accessToken: string): string {
+  const url = new URL(window.location.href);
+
+  url.search = "";
+  url.hash = "";
+  url.searchParams.set("token", accessToken);
+
+  return url.toString();
+}
 
 function App() {
   function addRestriction() {
@@ -79,6 +89,18 @@ function App() {
   const [screen, setScreen] = useState<"home" | "create" | "config" | "manage">(
     "home",
   );
+
+  const [revealToken] = useState<string | null>(() =>
+    new URLSearchParams(window.location.search).get("token"),
+  );
+
+  const [revealStatus, setRevealStatus] = useState<
+    "loading" | "success" | "error"
+  >("loading");
+
+  const [revealEventName, setRevealEventName] = useState("");
+  const [receiverName, setReceiverName] = useState("");
+  const [revealMessage, setRevealMessage] = useState("");
 
   const [eventName, setEventName] = useState("");
   const [participantName, setParticipantName] = useState("");
@@ -144,6 +166,79 @@ function App() {
     setParticipantPhone("");
     setMessage("");
   }
+  useEffect(() => {
+    if (revealToken === null) return;
+
+    let isActive = true;
+
+    async function loadReveal() {
+      try {
+        const { data, error } = await supabase.functions.invoke(
+          "amigo-secreto-api",
+          {
+            body: {
+              action: "reveal",
+              accessToken: revealToken,
+            },
+          },
+        );
+
+        if (error) {
+          let serverMessage = "Não foi possível consultar seu resultado.";
+
+          if (error.context instanceof Response) {
+            try {
+              const responseData = (await error.context.clone().json()) as {
+                error?: string;
+              };
+
+              if (typeof responseData.error === "string") {
+                serverMessage = responseData.error;
+              }
+            } catch {
+              // Mantém a mensagem padrão caso a resposta não seja JSON.
+            }
+          }
+
+          if (!isActive) return;
+
+          setRevealMessage(serverMessage);
+          setRevealStatus("error");
+          return;
+        }
+
+        if (
+          !data ||
+          typeof data.eventName !== "string" ||
+          typeof data.receiverName !== "string"
+        ) {
+          throw new Error("O servidor retornou um resultado inválido.");
+        }
+
+        if (!isActive) return;
+
+        setRevealEventName(data.eventName);
+        setReceiverName(data.receiverName);
+        setRevealStatus("success");
+      } catch (error) {
+        if (!isActive) return;
+
+        setRevealMessage(
+          error instanceof Error
+            ? error.message
+            : "Ocorreu um erro ao consultar seu resultado.",
+        );
+
+        setRevealStatus("error");
+      }
+    }
+
+    void loadReveal();
+
+    return () => {
+      isActive = false;
+    };
+  }, [revealToken]);
 
   function removeParticipant(id: string) {
     setParticipants((currentParticipants) =>
@@ -340,6 +435,42 @@ function App() {
     }
   }
 
+  if (revealToken !== null) {
+    return (
+      <main className="reveal-page">
+        <section className="reveal-card">
+          <div className="reveal-icon">🎁</div>
+
+          <h1>Amigo Secreto</h1>
+
+          {revealStatus === "loading" && (
+            <p>Estamos consultando seu resultado...</p>
+          )}
+
+          {revealStatus === "error" && (
+            <div>
+              <h2>Não foi possível revelar</h2>
+              <p role="alert">{revealMessage}</p>
+            </div>
+          )}
+
+          {revealStatus === "success" && (
+            <div>
+              <p>Seu evento:</p>
+              <h2>{revealEventName}</h2>
+
+              <p>Você tirou:</p>
+
+              <h2 className="reveal-name">{receiverName}</h2>
+
+              <p>Agora é manter o segredo! 🤫</p>
+            </div>
+          )}
+        </section>
+      </main>
+    );
+  }
+
   if (screen === "create") {
     return (
       <div className="app">
@@ -426,37 +557,28 @@ function App() {
             {message && <p className="form-message">{message}</p>}
 
             <div className="participants-list">
-              {participants.length === 0 ? (
-                <div className="empty-participants">
-                  <span>👥</span>
-                  <p>Nenhum participante adicionado ainda.</p>
-                  <small>Os participantes aparecerão aqui.</small>
-                </div>
-              ) : (
-                participants.map((participant) => (
-                  <div className="participant-item" key={participant.id}>
-                    <div className="participant-avatar">
-                      {participant.name.charAt(0).toUpperCase()}
-                    </div>
-
-                    <div className="participant-info">
-                      <strong>{participant.name}</strong>
-                      <span>{participant.phone}</span>
-                    </div>
-
-                    <button
-                      className="remove-button"
-                      onClick={() => removeParticipant(participant.id)}
-                      aria-label={`Remover ${participant.name}`}
-                      title="Remover participante"
-                    >
-                      ✕
-                    </button>
+              {participants.map((participant) => (
+                <div className="participant-item" key={participant.id}>
+                  <div className="participant-avatar">
+                    {participant.name.charAt(0).toUpperCase()}
                   </div>
-                ))
-              )}
-            </div>
 
+                  <div className="participant-info">
+                    <strong>{participant.name}</strong>
+                    <span>{participant.phone}</span>
+                  </div>
+
+                  <button
+                    type="button"
+                    className="remove-button"
+                    onClick={() => removeParticipant(participant.id)}
+                    aria-label={`Remover ${participant.name}`}
+                  >
+                    ✕
+                  </button>
+                </div>
+              ))}
+            </div>
             <div className="create-footer">
               <span>
                 {participants.length < 2
@@ -758,6 +880,14 @@ function App() {
                         <strong>{participant.name}</strong>
                         <span>Sorteio realizado</span>
                       </div>
+
+                      <a
+                        href={createRevealUrl(participant.accessToken)}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Testar revelação
+                      </a>
                     </div>
                   ))}
                 </div>

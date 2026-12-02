@@ -725,3 +725,43 @@
     grid-column: auto;
   }
 }
+
+.reveal-page {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: #f4f5f9;
+  color: #202432;
+}
+
+.reveal-card {
+  width: 100%;
+  max-width: 480px;
+  padding: 40px 28px;
+  text-align: center;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 20px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.08);
+}
+
+.reveal-icon {
+  font-size: 48px;
+  margin-bottom: 16px;
+}
+
+.reveal-card h1 {
+  margin-bottom: 24px;
+}
+
+.reveal-card p {
+  line-height: 1.6;
+}
+
+.reveal-name {
+  margin: 20px 0;
+  font-size: 32px;
+  color: #6c4ce3;
+  overflow-wrap: anywhere;
+}
